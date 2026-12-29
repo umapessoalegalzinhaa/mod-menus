@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using BepInEx.Logging;
 using GorillaHandMenu.Core;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace GorillaHandMenu.Mods
 {
@@ -31,7 +33,11 @@ namespace GorillaHandMenu.Mods
 
         private GameObject _leftPlatform;
         private GameObject _rightPlatform;
+        private Material _leftPlatformMaterial;
+        private Material _rightPlatformMaterial;
+
         private GameObject _checkpointMarker;
+        private Material _checkpointMaterial;
         private Vector3 _checkpointPos;
         private bool _hasCheckpoint;
 
@@ -44,13 +50,15 @@ namespace GorillaHandMenu.Mods
 
         private readonly List<Collider> _disabledColliders = new List<Collider>();
         private bool _noClipActive;
+
         private Vector3 _frozenPosition;
         private bool _isFrozen;
+        private float _nextStubLogTime;
 
         public ModManager(GameBridge bridge, ManualLogSource logger)
         {
-            _bridge = bridge;
-            _logger = logger;
+            _bridge = bridge ?? throw new ArgumentNullException(nameof(bridge));
+            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
         public void Tick()
@@ -70,69 +78,98 @@ namespace GorillaHandMenu.Mods
 
         private void HandleFly()
         {
-            if (!FlyEnabled && !FastFlyEnabled)
-                return;
-
-            if (_bridge.IsRightPrimaryButtonPressed())
+            if ((!FlyEnabled && !FastFlyEnabled) || _bridge.IsRightPrimaryButtonPressed())
                 return;
 
             Transform player = _bridge.GetPlayerRoot();
-            Rigidbody rb = _bridge.GetPlayerRigidbody();
             if (player != null && _bridge.IsRightTriggerPressed())
             {
                 float speed = FastFlyEnabled ? 24f : 12f;
                 Vector3 forward = _bridge.GetHeadForward();
                 player.position += forward * (speed * Time.deltaTime);
-                if (rb != null)
+
+                Rigidbody rb = _bridge.GetPlayerRigidbody();
+                if (rb != null && !rb.isKinematic)
                     rb.velocity = Vector3.zero;
             }
         }
 
         private void HandlePlatforms()
         {
-            if (!PlatformsEnabled && !InvisiblePlatformsEnabled)
+            bool enabledAny = PlatformsEnabled || InvisiblePlatformsEnabled;
+            if (!enabledAny)
             {
-                DestroyPlatform(ref _leftPlatform);
-                DestroyPlatform(ref _rightPlatform);
+                DestroyPlatform(ref _leftPlatform, ref _leftPlatformMaterial);
+                DestroyPlatform(ref _rightPlatform, ref _rightPlatformMaterial);
                 return;
             }
 
-            UpdateHandPlatform(ref _leftPlatform, _bridge.GetLeftHandTransform(), _bridge.IsLeftGripPressed(), "LeftPlatform", InvisiblePlatformsEnabled);
-            UpdateHandPlatform(ref _rightPlatform, _bridge.GetRightHandTransform(), _bridge.IsRightGripPressed(), "RightPlatform", InvisiblePlatformsEnabled);
+            UpdateHandPlatform(
+                ref _leftPlatform,
+                ref _leftPlatformMaterial,
+                _bridge.GetLeftHandTransform(),
+                _bridge.IsLeftGripPressed(),
+                "LeftPlatform",
+                InvisiblePlatformsEnabled);
+
+            UpdateHandPlatform(
+                ref _rightPlatform,
+                ref _rightPlatformMaterial,
+                _bridge.GetRightHandTransform(),
+                _bridge.IsRightGripPressed(),
+                "RightPlatform",
+                InvisiblePlatformsEnabled);
         }
 
-        private void UpdateHandPlatform(ref GameObject platform, Transform hand, bool gripPressed, string name, bool invisible)
+        private void UpdateHandPlatform(
+            ref GameObject platform,
+            ref Material platformMaterial,
+            Transform hand,
+            bool gripPressed,
+            string name,
+            bool invisible)
         {
-            if (gripPressed && hand != null)
+            if (!gripPressed || hand == null)
             {
-                if (platform == null)
+                DestroyPlatform(ref platform, ref platformMaterial);
+                return;
+            }
+
+            if (platform == null)
+            {
+                platform = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                platform.name = name;
+                platform.transform.localScale = new Vector3(0.28f, 0.03f, 0.28f);
+
+                Renderer r = platform.GetComponent<Renderer>();
+                if (r != null)
                 {
-                    platform = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                    platform.name = name;
-                    platform.transform.localScale = new Vector3(0.28f, 0.03f, 0.28f);
-                    platform.transform.position = hand.position - Vector3.up * 0.03f;
-                    platform.transform.rotation = hand.rotation;
-                    Renderer r = platform.GetComponent<Renderer>();
-                    if (r != null)
-                    {
-                        r.enabled = !invisible;
-                        if (!invisible && r.material != null)
-                            r.material.color = new Color(0.18f, 0.72f, 0.36f, 0.85f);
-                    }
+                    platformMaterial = new Material(Shader.Find("Standard") ?? r.sharedMaterial);
+                    platformMaterial.color = new Color(0.18f, 0.72f, 0.36f, 0.85f);
+                    r.material = platformMaterial;
                 }
             }
-            else
-            {
-                DestroyPlatform(ref platform);
-            }
+
+            platform.transform.position = hand.position - (Vector3.up * 0.03f);
+            platform.transform.rotation = hand.rotation;
+
+            Renderer renderer = platform.GetComponent<Renderer>();
+            if (renderer != null && renderer.enabled != !invisible)
+                renderer.enabled = !invisible;
         }
 
-        private void DestroyPlatform(ref GameObject platform)
+        private void DestroyPlatform(ref GameObject platform, ref Material platformMaterial)
         {
             if (platform != null)
             {
                 Object.Destroy(platform);
                 platform = null;
+            }
+
+            if (platformMaterial != null)
+            {
+                Object.Destroy(platformMaterial);
+                platformMaterial = null;
             }
         }
 
@@ -147,6 +184,7 @@ namespace GorillaHandMenu.Mods
                 float speed = SuperSpeedEnabled ? 14f : 6f;
                 Vector3 flatForward = _bridge.GetHeadForward();
                 flatForward.y = 0f;
+
                 if (flatForward.sqrMagnitude > 0.001f)
                     player.position += flatForward.normalized * (speed * Time.deltaTime);
             }
@@ -181,19 +219,10 @@ namespace GorillaHandMenu.Mods
             if (shouldNoClip == _noClipActive)
                 return;
 
-            _noClipActive = shouldNoClip;
-            if (_noClipActive)
+            if (shouldNoClip)
             {
-                _disabledColliders.Clear();
-                MeshCollider[] colliders = Object.FindObjectsOfType<MeshCollider>();
-                for (int i = 0; i < colliders.Length; i++)
-                {
-                    if (colliders[i] != null && colliders[i].enabled)
-                    {
-                        colliders[i].enabled = false;
-                        _disabledColliders.Add(colliders[i]);
-                    }
-                }
+                DisableMeshColliders();
+                _noClipActive = true;
             }
             else
             {
@@ -201,13 +230,31 @@ namespace GorillaHandMenu.Mods
             }
         }
 
+        private void DisableMeshColliders()
+        {
+            _disabledColliders.Clear();
+            MeshCollider[] colliders = Object.FindObjectsOfType<MeshCollider>();
+
+            for (int i = 0; i < colliders.Length; i++)
+            {
+                MeshCollider col = colliders[i];
+                if (col != null && col.enabled)
+                {
+                    col.enabled = false;
+                    _disabledColliders.Add(col);
+                }
+            }
+        }
+
         private void RestoreColliders()
         {
             for (int i = 0; i < _disabledColliders.Count; i++)
             {
-                if (_disabledColliders[i] != null)
-                    _disabledColliders[i].enabled = true;
+                Collider col = _disabledColliders[i];
+                if (col != null)
+                    col.enabled = true;
             }
+
             _disabledColliders.Clear();
             _noClipActive = false;
         }
@@ -220,24 +267,21 @@ namespace GorillaHandMenu.Mods
                 _gravityCaptured = true;
             }
 
+            Vector3 targetGravity = _originalGravity;
             if (ZeroGravityEnabled)
-                Physics.gravity = Vector3.zero;
+                targetGravity = Vector3.zero;
             else if (LowGravityEnabled)
-                Physics.gravity = new Vector3(0f, -2.5f, 0f);
-            else if (Physics.gravity != _originalGravity)
-                Physics.gravity = _originalGravity;
+                targetGravity = new Vector3(0f, -2.5f, 0f);
+
+            if (Physics.gravity != targetGravity)
+                Physics.gravity = targetGravity;
         }
 
         private void HandleCheckpoint()
         {
             if (!CheckpointEnabled)
             {
-                if (_checkpointMarker != null)
-                {
-                    Object.Destroy(_checkpointMarker);
-                    _checkpointMarker = null;
-                }
-                _hasCheckpoint = false;
+                ClearCheckpoint();
                 return;
             }
 
@@ -249,27 +293,55 @@ namespace GorillaHandMenu.Mods
             {
                 _checkpointPos = player.position;
                 _hasCheckpoint = true;
-                if (_checkpointMarker == null)
-                {
-                    _checkpointMarker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    _checkpointMarker.name = "GorillaCheckpointMarker";
-                    _checkpointMarker.transform.localScale = Vector3.one * 0.25f;
-                    Collider col = _checkpointMarker.GetComponent<Collider>();
-                    if (col != null)
-                        Object.Destroy(col);
-                    Renderer r = _checkpointMarker.GetComponent<Renderer>();
-                    if (r != null && r.material != null)
-                        r.material.color = new Color(0.95f, 0.78f, 0.15f, 0.8f);
-                }
+                EnsureCheckpointMarker();
                 _checkpointMarker.transform.position = _checkpointPos;
             }
             else if (_hasCheckpoint && _bridge.IsLeftTriggerPressed())
             {
                 player.position = _checkpointPos;
                 Rigidbody rb = _bridge.GetPlayerRigidbody();
-                if (rb != null)
+                if (rb != null && !rb.isKinematic)
                     rb.velocity = Vector3.zero;
             }
+        }
+
+        private void EnsureCheckpointMarker()
+        {
+            if (_checkpointMarker != null)
+                return;
+
+            _checkpointMarker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            _checkpointMarker.name = "GorillaCheckpointMarker";
+            _checkpointMarker.transform.localScale = Vector3.one * 0.25f;
+
+            Collider col = _checkpointMarker.GetComponent<Collider>();
+            if (col != null)
+                Object.Destroy(col);
+
+            Renderer r = _checkpointMarker.GetComponent<Renderer>();
+            if (r != null)
+            {
+                _checkpointMaterial = new Material(Shader.Find("Standard") ?? r.sharedMaterial);
+                _checkpointMaterial.color = new Color(0.95f, 0.78f, 0.15f, 0.8f);
+                r.material = _checkpointMaterial;
+            }
+        }
+
+        private void ClearCheckpoint()
+        {
+            if (_checkpointMarker != null)
+            {
+                Object.Destroy(_checkpointMarker);
+                _checkpointMarker = null;
+            }
+
+            if (_checkpointMaterial != null)
+            {
+                Object.Destroy(_checkpointMaterial);
+                _checkpointMaterial = null;
+            }
+
+            _hasCheckpoint = false;
         }
 
         private void HandleSpinBot()
@@ -279,15 +351,12 @@ namespace GorillaHandMenu.Mods
 
             Transform player = _bridge.GetPlayerRoot();
             if (player != null)
-            {
                 player.Rotate(Vector3.up, 360f * Time.deltaTime, Space.World);
-            }
         }
 
         private void HandleFreeze()
         {
             Transform player = _bridge.GetPlayerRoot();
-            Rigidbody rb = _bridge.GetPlayerRigidbody();
             if (player == null)
                 return;
 
@@ -298,8 +367,10 @@ namespace GorillaHandMenu.Mods
                     _frozenPosition = player.position;
                     _isFrozen = true;
                 }
+
                 player.position = _frozenPosition;
-                if (rb != null)
+                Rigidbody rb = _bridge.GetPlayerRigidbody();
+                if (rb != null && !rb.isKinematic)
                     rb.velocity = Vector3.zero;
             }
             else
@@ -316,20 +387,25 @@ namespace GorillaHandMenu.Mods
                 _ambientCaptured = true;
             }
 
-            if (FullBrightEnabled)
-                RenderSettings.ambientLight = Color.white;
-            else if (RenderSettings.ambientLight != _originalAmbientLight)
-                RenderSettings.ambientLight = _originalAmbientLight;
+            Color targetColor = FullBrightEnabled ? Color.white : _originalAmbientLight;
+            if (RenderSettings.ambientLight != targetColor)
+                RenderSettings.ambientLight = targetColor;
         }
 
         private void HandleDebugStubs()
         {
+            if (Time.time < _nextStubLogTime)
+                return;
+
             if (PlayerEspEnabled)
                 _logger.LogDebug("Player ESP active (private room).");
             if (GhostModeEnabled)
                 _logger.LogDebug("Ghost Mode active (private room).");
             if (BigHeadEnabled)
                 _logger.LogDebug("Big Head active (private room).");
+
+            if (PlayerEspEnabled || GhostModeEnabled || BigHeadEnabled)
+                _nextStubLogTime = Time.time + 3f;
         }
 
         public void ResetAll()
@@ -353,15 +429,9 @@ namespace GorillaHandMenu.Mods
             FullBrightEnabled = false;
             BigHeadEnabled = false;
 
-            DestroyPlatform(ref _leftPlatform);
-            DestroyPlatform(ref _rightPlatform);
-            if (_checkpointMarker != null)
-            {
-                Object.Destroy(_checkpointMarker);
-                _checkpointMarker = null;
-            }
-            _hasCheckpoint = false;
-
+            DestroyPlatform(ref _leftPlatform, ref _leftPlatformMaterial);
+            DestroyPlatform(ref _rightPlatform, ref _rightPlatformMaterial);
+            ClearCheckpoint();
             RestoreColliders();
 
             if (_gravityCaptured)
