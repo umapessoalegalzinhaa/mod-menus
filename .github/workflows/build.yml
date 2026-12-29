@@ -69,7 +69,7 @@ jobs:
           UNITY_URL="https://unity.bepinex.dev/libraries/${UNITY_VERSION}.zip"
           curl -fsSL "$UNITY_URL" -o "$TMP_DIR/unity.zip"
           unzip -q -o "$TMP_DIR/unity.zip" -d "$TMP_DIR/unity"
-          for dll in UnityEngine.CoreModule.dll UnityEngine.PhysicsModule.dll UnityEngine.TextRenderingModule.dll UnityEngine.XRModule.dll; do
+          for dll in UnityEngine.dll UnityEngine.CoreModule.dll UnityEngine.IMGUIModule.dll UnityEngine.PhysicsModule.dll UnityEngine.TextRenderingModule.dll UnityEngine.XRModule.dll; do
             find "$TMP_DIR/unity" -name "$dll" -exec cp -f {} "$LIBS_DIR/$dll" \;
           done
 
