@@ -33,15 +33,41 @@ jobs:
           TMP_DIR="${{ github.workspace }}/BuildDependencies/tmp"
           mkdir -p "$LIBS_DIR" "$TMP_DIR"
 
-          echo "Downloading BepInEx ${BEPINEX_VERSION}..."
-          BEPINEX_URL="https://github.com/BepInEx/BepInEx/releases/download/v${BEPINEX_VERSION}/BepInEx_win_x64_${BEPINEX_VERSION}.0.zip"
-          curl -fSL "$BEPINEX_URL" -o "$TMP_DIR/bepinex.zip"
+          echo "Resolving BepInEx ${BEPINEX_VERSION} release archive..."
+          CANDIDATES=(
+            "https://github.com/BepInEx/BepInEx/releases/download/v${BEPINEX_VERSION}/BepInEx_win_x64_${BEPINEX_VERSION}.0.zip"
+            "https://github.com/BepInEx/BepInEx/releases/download/v${BEPINEX_VERSION}/BepInEx_x64_${BEPINEX_VERSION}.0.zip"
+            "https://github.com/BepInEx/BepInEx/releases/download/v${BEPINEX_VERSION}/BepInEx_win_x64_${BEPINEX_VERSION}.zip"
+            "https://github.com/BepInEx/BepInEx/releases/download/v${BEPINEX_VERSION}/BepInEx_x64_${BEPINEX_VERSION}.zip"
+          )
+
+          DOWNLOADED=0
+          for url in "${CANDIDATES[@]}"; do
+            echo "Trying: $url"
+            if curl -fsSL "$url" -o "$TMP_DIR/bepinex.zip"; then
+              DOWNLOADED=1
+              break
+            fi
+          done
+
+          if [ "$DOWNLOADED" -eq 0 ]; then
+            echo "Fetching latest BepInEx 5.x release asset from GitHub API..."
+            API_URL="https://api.github.com/repos/BepInEx/BepInEx/releases"
+            ASSET_URL=$(curl -fsSL "$API_URL" | grep -Eo 'https://github.com/BepInEx/BepInEx/releases/download/v5\.[^"]*(win_x64|x64)[^"]*\.zip' | head -n 1 || true)
+            if [ -z "$ASSET_URL" ]; then
+              echo "Could not resolve a BepInEx 5.x x64 zip asset automatically." >&2
+              exit 1
+            fi
+            echo "Downloading fallback asset: $ASSET_URL"
+            curl -fsSL "$ASSET_URL" -o "$TMP_DIR/bepinex.zip"
+          fi
+
           unzip -q -o "$TMP_DIR/bepinex.zip" -d "$TMP_DIR/bepinex"
           find "$TMP_DIR/bepinex" -name "BepInEx.dll" -exec cp -f {} "$LIBS_DIR/BepInEx.dll" \;
 
           echo "Downloading Unity ${UNITY_VERSION} managed libraries..."
           UNITY_URL="https://unity.bepinex.dev/libraries/${UNITY_VERSION}.zip"
-          curl -fSL "$UNITY_URL" -o "$TMP_DIR/unity.zip"
+          curl -fsSL "$UNITY_URL" -o "$TMP_DIR/unity.zip"
           unzip -q -o "$TMP_DIR/unity.zip" -d "$TMP_DIR/unity"
           for dll in UnityEngine.CoreModule.dll UnityEngine.PhysicsModule.dll UnityEngine.TextRenderingModule.dll UnityEngine.XRModule.dll; do
             find "$TMP_DIR/unity" -name "$dll" -exec cp -f {} "$LIBS_DIR/$dll" \;
