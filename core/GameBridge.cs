@@ -1,18 +1,27 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using BepInEx.Logging;
 using UnityEngine;
 using UnityEngine.XR;
 
-namespace GorillaMod.Bridge
+namespace GorillaHandMenu.Core
 {
-    public class GameBridge
+    public sealed class GameBridge
     {
-        // Para testes locais, pode retornar true.
-        // Quando quiseres restringir a salas privadas ou modos MODDED_, usa IsPrivateOrModdedRoom().
-        public bool IsRoomAllowed()
+        private readonly ManualLogSource _logger;
+        private readonly List<InputDevice> _deviceCache = new List<InputDevice>();
+
+        public GameBridge(ManualLogSource logger)
         {
-            return true;
+            _logger = logger;
+        }
+
+        public bool IsInPrivateRoom()
+        {
+            // Para testes locais, pode retornar true.
+            // Para restringir a salas privadas ou modos MODDED_, retorne IsPrivateOrModdedRoom().
+            return IsPrivateOrModdedRoom();
         }
 
         public bool IsPrivateOrModdedRoom()
@@ -27,9 +36,7 @@ namespace GorillaMod.Bridge
 
                 object currentRoom = currentRoomProp?.GetValue(null);
                 if (currentRoom == null)
-                {
                     return false;
-                }
 
                 Type roomType = currentRoom.GetType();
                 string roomName = roomType.GetProperty("Name")?.GetValue(currentRoom) as string ?? string.Empty;
@@ -41,49 +48,106 @@ namespace GorillaMod.Bridge
 
                 return isModded || isPrivate;
             }
-            catch
+            catch (Exception ex)
             {
+                _logger?.LogDebug($"IsPrivateOrModdedRoom fallback: {ex.Message}");
                 return false;
             }
         }
 
-        public bool IsMenuTogglePressed()
+        public bool IsRightPrimaryButtonPressed()
         {
-            if (TryGetRightHandButton(CommonUsages.primaryButton, out bool primaryPressed) && primaryPressed)
-            {
-                return true;
-            }
+            return TryGetHandButton(XRNode.RightHand, CommonUsages.primaryButton)
+                || Input.GetKey(KeyCode.F2);
+        }
 
-            if (TryGetRightHandButton(CommonUsages.secondaryButton, out bool secondaryPressed) && secondaryPressed)
-            {
-                return true;
-            }
+        public bool IsLeftPrimaryButtonPressed()
+        {
+            return TryGetHandButton(XRNode.LeftHand, CommonUsages.primaryButton)
+                || Input.GetKey(KeyCode.F3);
+        }
 
-            if (Input.GetKeyDown(KeyCode.F2) || Input.GetKeyDown(KeyCode.M))
+        public bool IsRightTriggerPressed()
+        {
+            return TryGetHandButton(XRNode.RightHand, CommonUsages.triggerButton)
+                || Input.GetMouseButton(0);
+        }
+
+        public bool IsLeftTriggerPressed()
+        {
+            return TryGetHandButton(XRNode.LeftHand, CommonUsages.triggerButton);
+        }
+
+        public bool IsRightGripPressed()
+        {
+            return TryGetHandButton(XRNode.RightHand, CommonUsages.gripButton);
+        }
+
+        public bool IsLeftGripPressed()
+        {
+            return TryGetHandButton(XRNode.LeftHand, CommonUsages.gripButton);
+        }
+
+        public Transform GetLeftHandTransform()
+        {
+            return FindFirstTransformByNames("Left Controller", "LeftHand", "LeftHand Controller", "Player VR Controller/LeftHand");
+        }
+
+        public Transform GetRightHandTransform()
+        {
+            return FindFirstTransformByNames("Right Controller", "RightHand", "RightHand Controller", "Player VR Controller/RightHand");
+        }
+
+        public Transform GetPlayerRoot()
+        {
+            return FindFirstTransformByNames("Gorilla Player", "Player", " GorillaLocomotion.Player", "XR Origin");
+        }
+
+        public Rigidbody GetPlayerRigidbody()
+        {
+            Transform player = GetPlayerRoot();
+            return player != null ? player.GetComponentInParent<Rigidbody>() ?? player.GetComponent<Rigidbody>() : null;
+        }
+
+        public Vector3 GetHeadForward()
+        {
+            Camera mainCam = Camera.main;
+            if (mainCam != null)
+                return mainCam.transform.forward;
+
+            Transform head = FindFirstTransformByNames("Main Camera", "CenterEyeAnchor", "Head");
+            return head != null ? head.forward : Vector3.forward;
+        }
+
+        private bool TryGetHandButton(XRNode node, InputFeatureUsage<bool> usage)
+        {
+            _deviceCache.Clear();
+            InputDevices.GetDevicesAtXRNode(node, _deviceCache);
+
+            for (int i = 0; i < _deviceCache.Count; i++)
             {
-                return true;
+                InputDevice device = _deviceCache[i];
+                if (device.isValid && device.TryGetFeatureValue(usage, out bool pressed) && pressed)
+                    return true;
             }
 
             return false;
         }
 
-        private bool TryGetRightHandButton(InputFeatureUsage<bool> usage, out bool pressed)
+        private static Transform FindFirstTransformByNames(params string[] candidateNames)
         {
-            pressed = false;
-
-            var devices = new List<InputDevice>();
-            InputDevices.GetDevicesAtXRNode(XRNode.RightHand, devices);
-
-            foreach (InputDevice device in devices)
+            for (int i = 0; i < candidateNames.Length; i++)
             {
-                if (device.isValid && device.TryGetFeatureValue(usage, out bool value) && value)
-                {
-                    pressed = true;
-                    return true;
-                }
+                string candidate = candidateNames[i].Trim();
+                if (string.IsNullOrEmpty(candidate))
+                    continue;
+
+                GameObject found = GameObject.Find(candidate);
+                if (found != null)
+                    return found.transform;
             }
 
-            return false;
+            return null;
         }
     }
 }
