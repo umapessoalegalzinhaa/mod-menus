@@ -17,8 +17,16 @@
       <HintPath>$(GameLibsDir)/BepInEx.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(GameLibsDir)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameLibsDir)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(GameLibsDir)/UnityEngine.IMGUIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.PhysicsModule">
@@ -37,7 +45,9 @@
 
   <Target Name="CheckBuildReferences" BeforeTargets="ResolveReferences">
     <Error Condition="!Exists('$(GameLibsDir)/BepInEx.dll')" Text="Missing BepInEx.dll in $(GameLibsDir)." />
+    <Error Condition="!Exists('$(GameLibsDir)/UnityEngine.dll')" Text="Missing UnityEngine.dll in $(GameLibsDir)." />
     <Error Condition="!Exists('$(GameLibsDir)/UnityEngine.CoreModule.dll')" Text="Missing UnityEngine.CoreModule.dll in $(GameLibsDir)." />
+    <Error Condition="!Exists('$(GameLibsDir)/UnityEngine.IMGUIModule.dll')" Text="Missing UnityEngine.IMGUIModule.dll in $(GameLibsDir)." />
     <Error Condition="!Exists('$(GameLibsDir)/UnityEngine.PhysicsModule.dll')" Text="Missing UnityEngine.PhysicsModule.dll in $(GameLibsDir)." />
     <Error Condition="!Exists('$(GameLibsDir)/UnityEngine.TextRenderingModule.dll')" Text="Missing UnityEngine.TextRenderingModule.dll in $(GameLibsDir)." />
     <Error Condition="!Exists('$(GameLibsDir)/UnityEngine.XRModule.dll')" Text="Missing UnityEngine.XRModule.dll in $(GameLibsDir)." />
