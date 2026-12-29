@@ -19,7 +19,8 @@ namespace GorillaHandMenu.Core
 
         public bool IsInPrivateRoom()
         {
-            // Mantém ativo durante testes locais; quando quiser restringir, retorne IsPrivateOrModdedRoom().
+            // Para testes locais, pode retornar true.
+            // Para restringir a salas privadas ou modos MODDED_, retorne IsPrivateOrModdedRoom().
             return true;
         }
 
@@ -57,21 +58,18 @@ namespace GorillaHandMenu.Core
         public bool IsRightPrimaryButtonPressed()
         {
             return TryGetHandButton(XRNode.RightHand, CommonUsages.primaryButton)
-                || TryGetHandButton(XRNode.RightHand, CommonUsages.secondaryButton)
-                || Input.GetKey(KeyCode.F2)
-                || Input.GetKey(KeyCode.M);
+                || TryGetHandButton(XRNode.RightHand, CommonUsages.secondaryButton);
         }
 
         public bool IsLeftPrimaryButtonPressed()
         {
             return TryGetHandButton(XRNode.LeftHand, CommonUsages.primaryButton)
-                || Input.GetKey(KeyCode.F3);
+                || TryGetHandButton(XRNode.LeftHand, CommonUsages.secondaryButton);
         }
 
         public bool IsRightTriggerPressed()
         {
-            return TryGetHandButton(XRNode.RightHand, CommonUsages.triggerButton)
-                || Input.GetMouseButton(0);
+            return TryGetHandButton(XRNode.RightHand, CommonUsages.triggerButton);
         }
 
         public bool IsLeftTriggerPressed()
