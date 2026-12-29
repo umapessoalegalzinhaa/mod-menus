@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>GorillaHandMenu</AssemblyName>
+    <RootNamespace>GorillaHandMenu</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <DebugType>portable</DebugType>
+    <GameLibsDir Condition="'$(GameLibsDir)' == ''">$(MSBuildProjectDirectory)\BuildDependencies\Libs</GameLibsDir>
+  </PropertyGroup>
+
+  <!-- These assemblies are downloaded by GitHub Actions at build time.
+       They are not stored in the source repository. -->
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>$(GameLibsDir)\BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.PhysicsModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GameLibsDir)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CheckBuildReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(GameLibsDir)\BepInEx.dll')" Text="Missing BepInEx.dll in $(GameLibsDir). Run the GitHub Actions dependency setup first." />
+    <Error Condition="!Exists('$(GameLibsDir)\UnityEngine.CoreModule.dll')" Text="Missing UnityEngine.CoreModule.dll in $(GameLibsDir)." />
+    <Error Condition="!Exists('$(GameLibsDir)\UnityEngine.PhysicsModule.dll')" Text="Missing UnityEngine.PhysicsModule.dll in $(GameLibsDir)." />
+    <Error Condition="!Exists('$(GameLibsDir)\UnityEngine.TextRenderingModule.dll')" Text="Missing UnityEngine.TextRenderingModule.dll in $(GameLibsDir)." />
+  </Target>
+</Project>
