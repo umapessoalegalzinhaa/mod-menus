@@ -322,4 +322,53 @@ namespace GorillaHandMenu.Core
             textMesh.characterSize = 0.0046f;
             textMesh.anchor = TextAnchor.MiddleCenter;
             textMesh.alignment = TextAlignment.Center;
-            textMesh.color =
+            textMesh.color = Color.white;
+            btn.TextMesh = textMesh;
+
+            _activePageObjects.Add(btnObj);
+            _visibleButtons.Add(btn);
+        }
+
+        public void ResetRuntimeEffects()
+        {
+            for (int i = 0; i < _allModButtons.Count; i++)
+            {
+                _allModButtons[i].Reset();
+            }
+            _mods.ResetAll();
+        }
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            ResetRuntimeEffects();
+
+            if (_pointerDot != null)
+            {
+                UnityEngine.Object.Destroy(_pointerDot);
+                _pointerDot = null;
+            }
+
+            if (_menuRoot != null)
+            {
+                UnityEngine.Object.Destroy(_menuRoot);
+                _menuRoot = null;
+            }
+
+            if (_pointerMaterial != null)
+            {
+                UnityEngine.Object.Destroy(_pointerMaterial);
+                _pointerMaterial = null;
+            }
+
+            if (_panelMaterial != null)
+            {
+                UnityEngine.Object.Destroy(_panelMaterial);
+                _panelMaterial = null;
+            }
+        }
+    }
+}
