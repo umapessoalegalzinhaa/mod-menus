@@ -76,6 +76,14 @@ namespace GorillaHandMenu.Mods
             HandleDebugStubs();
         }
 
+        private static Material CreateColoredMaterial(Renderer renderer, Color color)
+        {
+            Shader shader = Shader.Find("Standard");
+            Material mat = shader != null ? new Material(shader) : new Material(renderer.sharedMaterial);
+            mat.color = color;
+            return mat;
+        }
+
         private void HandleFly()
         {
             if ((!FlyEnabled && !FastFlyEnabled) || _bridge.IsRightPrimaryButtonPressed())
@@ -144,8 +152,7 @@ namespace GorillaHandMenu.Mods
                 Renderer r = platform.GetComponent<Renderer>();
                 if (r != null)
                 {
-                    platformMaterial = new Material(Shader.Find("Standard") ?? r.sharedMaterial);
-                    platformMaterial.color = new Color(0.18f, 0.72f, 0.36f, 0.85f);
+                    platformMaterial = CreateColoredMaterial(r, new Color(0.18f, 0.72f, 0.36f, 0.85f));
                     r.material = platformMaterial;
                 }
             }
@@ -321,8 +328,7 @@ namespace GorillaHandMenu.Mods
             Renderer r = _checkpointMarker.GetComponent<Renderer>();
             if (r != null)
             {
-                _checkpointMaterial = new Material(Shader.Find("Standard") ?? r.sharedMaterial);
-                _checkpointMaterial.color = new Color(0.95f, 0.78f, 0.15f, 0.8f);
+                _checkpointMaterial = CreateColoredMaterial(r, new Color(0.95f, 0.78f, 0.15f, 0.8f));
                 r.material = _checkpointMaterial;
             }
         }
