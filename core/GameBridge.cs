@@ -19,9 +19,8 @@ namespace GorillaHandMenu.Core
 
         public bool IsInPrivateRoom()
         {
-            // Para testes locais, pode retornar true.
-            // Para restringir a salas privadas ou modos MODDED_, retorne IsPrivateOrModdedRoom().
-            return IsPrivateOrModdedRoom();
+            // Mantém ativo durante testes locais; quando quiser restringir, retorne IsPrivateOrModdedRoom().
+            return true;
         }
 
         public bool IsPrivateOrModdedRoom()
@@ -58,7 +57,9 @@ namespace GorillaHandMenu.Core
         public bool IsRightPrimaryButtonPressed()
         {
             return TryGetHandButton(XRNode.RightHand, CommonUsages.primaryButton)
-                || Input.GetKey(KeyCode.F2);
+                || TryGetHandButton(XRNode.RightHand, CommonUsages.secondaryButton)
+                || Input.GetKey(KeyCode.F2)
+                || Input.GetKey(KeyCode.M);
         }
 
         public bool IsLeftPrimaryButtonPressed()
@@ -100,13 +101,15 @@ namespace GorillaHandMenu.Core
 
         public Transform GetPlayerRoot()
         {
-            return FindFirstTransformByNames("Gorilla Player", "Player", " GorillaLocomotion.Player", "XR Origin");
+            return FindFirstTransformByNames("Gorilla Player", "Player", "GorillaLocomotion.Player", "XR Origin");
         }
 
         public Rigidbody GetPlayerRigidbody()
         {
             Transform player = GetPlayerRoot();
-            return player != null ? player.GetComponentInParent<Rigidbody>() ?? player.GetComponent<Rigidbody>() : null;
+            return player != null
+                ? (player.GetComponentInParent<Rigidbody>() ?? player.GetComponent<Rigidbody>())
+                : null;
         }
 
         public Vector3 GetHeadForward()
