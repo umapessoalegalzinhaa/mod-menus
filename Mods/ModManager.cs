@@ -31,6 +31,10 @@ namespace GorillaHandMenu.Mods
         public bool FullBrightEnabled { get; set; }
         public bool BigHeadEnabled { get; set; }
 
+        private bool _wasFlying;
+        private bool _originalRbUseGravity;
+        private bool _rbGravityCaptured;
+
         private GameObject _leftPlatform;
         private GameObject _rightPlatform;
         private Material _leftPlatformMaterial;
@@ -86,20 +90,50 @@ namespace GorillaHandMenu.Mods
 
         private void HandleFly()
         {
-            if ((!FlyEnabled && !FastFlyEnabled) || _bridge.IsRightPrimaryButtonPressed())
-                return;
+            bool canFly = (FlyEnabled || FastFlyEnabled) && !_bridge.IsRightPrimaryButtonPressed();
+            bool flyingNow = canFly && _bridge.IsRightTriggerPressed();
 
             Transform player = _bridge.GetPlayerRoot();
-            if (player != null && _bridge.IsRightTriggerPressed())
-            {
-                float speed = FastFlyEnabled ? 24f : 12f;
-                Vector3 forward = _bridge.GetHeadForward();
-                player.position += forward * (speed * Time.deltaTime);
+            Rigidbody rb = _bridge.GetPlayerRigidbody();
 
-                Rigidbody rb = _bridge.GetPlayerRigidbody();
-                if (rb != null && !rb.isKinematic)
-                    rb.velocity = Vector3.zero;
+            if (flyingNow && player != null)
+            {
+                if (rb != null && !_rbGravityCaptured)
+                {
+                    _originalRbUseGravity = rb.useGravity;
+                    _rbGravityCaptured = true;
+                }
+
+                if (rb != null)
+                {
+                    rb.useGravity = false;
+                    if (!rb.isKinematic)
+                        rb.velocity = Vector3.zero;
+                }
+
+                float speed = FastFlyEnabled ? 24f : 12f;
+                Vector3 direction = _bridge.GetHeadForward();
+                if (direction.sqrMagnitude > 0.0001f)
+                    player.position += direction.normalized * (speed * Time.deltaTime);
+
+                _wasFlying = true;
             }
+            else if (_wasFlying)
+            {
+                RestoreFlyState(rb);
+            }
+        }
+
+        private void RestoreFlyState(Rigidbody rb = null)
+        {
+            if (rb == null)
+                rb = _bridge.GetPlayerRigidbody();
+
+            if (rb != null && _rbGravityCaptured)
+                rb.useGravity = _originalRbUseGravity;
+
+            _wasFlying = false;
+            _rbGravityCaptured = false;
         }
 
         private void HandlePlatforms()
@@ -435,6 +469,7 @@ namespace GorillaHandMenu.Mods
             FullBrightEnabled = false;
             BigHeadEnabled = false;
 
+            RestoreFlyState();
             DestroyPlatform(ref _leftPlatform, ref _leftPlatformMaterial);
             DestroyPlatform(ref _rightPlatform, ref _rightPlatformMaterial);
             ClearCheckpoint();
