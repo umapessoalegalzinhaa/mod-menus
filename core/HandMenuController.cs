@@ -183,6 +183,14 @@ namespace GorillaHandMenu.Core
             }
         }
 
+        private static Material CreateColoredMaterial(Renderer renderer, Color color)
+        {
+            Shader shader = Shader.Find("Standard");
+            Material mat = shader != null ? new Material(shader) : new Material(renderer.sharedMaterial);
+            mat.color = color;
+            return mat;
+        }
+
         private void EnsurePointerExists()
         {
             if (_pointerDot != null)
@@ -199,8 +207,7 @@ namespace GorillaHandMenu.Core
             Renderer renderer = _pointerDot.GetComponent<Renderer>();
             if (renderer != null)
             {
-                _pointerMaterial = new Material(Shader.Find("Standard") ?? renderer.sharedMaterial);
-                _pointerMaterial.color = new Color(0.2f, 0.85f, 1f, 1f);
+                _pointerMaterial = CreateColoredMaterial(renderer, new Color(0.2f, 0.85f, 1f, 1f));
                 renderer.material = _pointerMaterial;
             }
 
@@ -230,8 +237,7 @@ namespace GorillaHandMenu.Core
             Renderer panelRenderer = panel.GetComponent<Renderer>();
             if (panelRenderer != null)
             {
-                _panelMaterial = new Material(Shader.Find("Standard") ?? panelRenderer.sharedMaterial);
-                _panelMaterial.color = new Color(0.08f, 0.08f, 0.11f, 0.96f);
+                _panelMaterial = CreateColoredMaterial(panelRenderer, new Color(0.08f, 0.08f, 0.11f, 0.96f));
                 panelRenderer.material = _panelMaterial;
             }
 
