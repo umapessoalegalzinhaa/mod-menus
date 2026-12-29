@@ -22,6 +22,7 @@ namespace GorillaHandMenu.Core
         private TextMesh _pageTitleText;
         private bool _lastTriggerPressed;
         private bool _disposed;
+        private float _nextDebugLogTime;
 
         private int _currentPage;
         private const int ButtonsPerPage = 6;
@@ -68,6 +69,19 @@ namespace GorillaHandMenu.Core
                 return;
 
             bool inPrivate = _bridge.IsInPrivateRoom();
+            bool showMenu = _bridge.IsRightPrimaryButtonPressed();
+            Transform leftHand = _bridge.GetLeftHandTransform();
+            Transform rightHand = _bridge.GetRightHandTransform();
+
+            if (Time.time >= _nextDebugLogTime)
+            {
+                _nextDebugLogTime = Time.time + 2f;
+                _logger.LogInfo(
+                    $"[DEBUG] inPrivate={inPrivate}, buttonA={showMenu}, " +
+                    $"leftHand={(leftHand != null ? leftHand.name : "NULL")}, " +
+                    $"rightHand={(rightHand != null ? rightHand.name : "NULL")}");
+            }
+
             if (!inPrivate)
             {
                 ResetRuntimeEffects();
@@ -79,10 +93,6 @@ namespace GorillaHandMenu.Core
             }
 
             EnsureMenuExists();
-
-            bool showMenu = _bridge.IsRightPrimaryButtonPressed();
-            Transform leftHand = _bridge.GetLeftHandTransform();
-            Transform rightHand = _bridge.GetRightHandTransform();
 
             if (_menuRoot != null)
             {
