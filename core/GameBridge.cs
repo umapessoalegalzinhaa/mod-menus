@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using BepInEx.Logging;
 using UnityEngine;
 using UnityEngine.XR;
@@ -20,40 +19,6 @@ namespace GorillaHandMenu.Core
 
         public bool IsInPrivateRoom()
         {
-            try
-            {
-                Type photonNetwork = null;
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    photonNetwork = asm.GetType("Photon.Pun.PhotonNetwork");
-                    if (photonNetwork != null)
-                        break;
-                }
-
-                if (photonNetwork == null)
-                    return true;
-
-                PropertyInfo inRoomProp = photonNetwork.GetProperty("InRoom", BindingFlags.Public | BindingFlags.Static);
-                if (inRoomProp == null || !(bool)inRoomProp.GetValue(null))
-                    return false;
-
-                PropertyInfo currentRoomProp = photonNetwork.GetProperty("CurrentRoom", BindingFlags.Public | BindingFlags.Static);
-                object currentRoom = currentRoomProp?.GetValue(null);
-                if (currentRoom == null)
-                    return false;
-
-                PropertyInfo isVisibleProp = currentRoom.GetType().GetProperty("IsVisible", BindingFlags.Public | BindingFlags.Instance);
-                if (isVisibleProp != null)
-                {
-                    bool isVisible = (bool)isVisibleProp.GetValue(currentRoom);
-                    return !isVisible;
-                }
-            }
-            catch (Exception ex)
-            {
-                _logger.LogDebug("IsInPrivateRoom reflection check failed: " + ex.Message);
-            }
-
             return true;
         }
 
