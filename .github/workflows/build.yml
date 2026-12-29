@@ -1,0 +1,164 @@
+name: Build GorillaHandMenu
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gorilla-hand-menu-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_VERSION: '2022.3.62'
+  BEPINEX_VERSION: '5.4.23.6'
+
+jobs:
+  build:
+    name: Build Windows BepInEx plugin
+    runs-on: windows-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Create temporary dependency directory
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "BuildDependencies/Libs" | Out-Null
+          New-Item -ItemType Directory -Force -Path "BuildDependencies/Downloads" | Out-Null
+
+      - name: Download Unity reference assemblies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ env.UNITY_VERSION }}"
+          $url = "https://unity.bepinex.dev/libraries/$version.zip"
+          $archive = "BuildDependencies/Downloads/Unity-$version.zip"
+          $extract = "BuildDependencies/UnityExtract"
+
+          Write-Host "Downloading Unity $version reference assemblies from unity.bepinex.dev"
+          Invoke-WebRequest -Uri $url -OutFile $archive
+
+          if ((Get-Item $archive).Length -lt 1MB) {
+            throw "Unity reference archive is unexpectedly small."
+          }
+
+          Expand-Archive -Path $archive -DestinationPath $extract -Force
+
+          $required = @(
+            "UnityEngine.CoreModule.dll",
+            "UnityEngine.PhysicsModule.dll",
+            "UnityEngine.TextRenderingModule.dll"
+          )
+
+          foreach ($name in $required) {
+            $found = Get-ChildItem -Path $extract -Filter $name -File -Recurse | Select-Object -First 1
+            if ($null -eq $found) {
+              throw "Unity reference archive did not contain $name."
+            }
+            Copy-Item -Path $found.FullName -Destination "BuildDependencies/Libs/$name" -Force
+          }
+
+      - name: Download official BepInEx 5 release
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = "${{ env.BEPINEX_VERSION }}"
+          $tag = "v$version"
+          $headers = @{ "User-Agent" = "GorillaHandMenu-GitHub-Actions" }
+          $releaseUrl = "https://api.github.com/repos/BepInEx/BepInEx/releases/tags/$tag"
+
+          $release = Invoke-RestMethod -Uri $releaseUrl -Headers $headers
+          $asset = $release.assets |
+            Where-Object { $_.name -match '^BepInEx_win_x64_.*\.zip$' } |
+            Select-Object -First 1
+
+          if ($null -eq $asset) {
+            throw "Could not find the official Windows x64 BepInEx asset for $tag."
+          }
+
+          $archive = "BuildDependencies/Downloads/$($asset.name)"
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $archive
+
+          if ((Get-Item $archive).Length -lt 1MB) {
+            throw "BepInEx archive is unexpectedly small."
+          }
+
+          Expand-Archive -Path $archive -DestinationPath "BuildDependencies/BepInExExtract" -Force
+          $core = Get-ChildItem -Path "BuildDependencies/BepInExExtract" -Directory -Recurse |
+            Where-Object { $_.Name -eq "core" } |
+            Select-Object -First 1
+
+          if ($null -eq $core) {
+            throw "Could not locate BepInEx/core in the official release archive."
+          }
+
+          $bepInExDll = Join-Path $core.FullName "BepInEx.dll"
+          if (-not (Test-Path $bepInExDll)) {
+            throw "The official BepInEx archive does not contain BepInEx.dll."
+          }
+
+          Copy-Item -Path (Join-Path $core.FullName "*.dll") -Destination "BuildDependencies/Libs" -Force
+
+      - name: Validate downloaded references
+        shell: pwsh
+        run: |
+          $required = @(
+            "BepInEx.dll",
+            "UnityEngine.CoreModule.dll",
+            "UnityEngine.PhysicsModule.dll",
+            "UnityEngine.TextRenderingModule.dll"
+          )
+
+          foreach ($name in $required) {
+            $path = Join-Path "BuildDependencies/Libs" $name
+            if (-not (Test-Path $path)) {
+              throw "Missing build reference: $path"
+            }
+            if ((Get-Item $path).Length -lt 1024) {
+              throw "Build reference is unexpectedly small: $path"
+            }
+          }
+
+          Write-Host "All required build references are present." -ForegroundColor Green
+
+      - name: Restore project
+        run: dotnet restore .\GorillaHandMenu.csproj
+
+      - name: Build plugin
+        run: dotnet build .\GorillaHandMenu.csproj --configuration Release --no-restore -p:GameLibsDir=BuildDependencies/Libs -p:ContinuousIntegrationBuild=true
+
+      - name: Verify output DLL
+        shell: pwsh
+        run: |
+          $dll = "bin/Release/netstandard2.1/GorillaHandMenu.dll"
+          if (-not (Test-Path $dll)) {
+            throw "Build did not produce $dll."
+          }
+
+          $file = Get-Item $dll
+          if ($file.Length -lt 4096) {
+            throw "Output DLL is unexpectedly small ($($file.Length) bytes)."
+          }
+
+          Write-Host "Verified $dll ($($file.Length) bytes)." -ForegroundColor Green
+
+      - name: Upload compiled plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: GorillaHandMenu-${{ github.sha }}
+          path: bin/Release/netstandard2.1/GorillaHandMenu.dll
+          if-no-files-found: error
+          retention-days: 14
