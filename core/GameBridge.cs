@@ -64,7 +64,8 @@ namespace GorillaHandMenu.Core
         public bool IsRightPrimaryButtonPressed()
         {
             return TryGetHandButton(XRNode.RightHand, CommonUsages.primaryButton)
-                || TryGetHandButton(XRNode.RightHand, CommonUsages.secondaryButton);
+                || TryGetHandButton(XRNode.RightHand, CommonUsages.secondaryButton)
+                || TryGetHandButton(XRNode.LeftHand, CommonUsages.primaryButton);
         }
 
         public bool IsLeftPrimaryButtonPressed()
