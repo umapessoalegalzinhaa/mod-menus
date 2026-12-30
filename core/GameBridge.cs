@@ -11,6 +11,7 @@ namespace GorillaHandMenu.Core
     {
         private readonly ManualLogSource _logger;
         private readonly List<InputDevice> _deviceCache = new List<InputDevice>();
+        private float _nextButtonLogTime;
 
         private bool _reflectionInitialized;
         private PropertyInfo _instanceProperty;
@@ -31,8 +32,13 @@ namespace GorillaHandMenu.Core
 
         public bool IsRightPrimaryButtonPressed()
         {
+            LogActiveButtonsPeriodically();
+
             return TryGetHandButton(XRNode.RightHand, CommonUsages.primaryButton)
                 || TryGetHandButton(XRNode.RightHand, CommonUsages.secondaryButton)
+                || TryGetHandButton(XRNode.RightHand, CommonUsages.gripButton)
+                || TryGetHandButton(XRNode.RightHand, CommonUsages.triggerButton)
+                || TryGetHandButton(XRNode.RightHand, CommonUsages.menuButton)
                 || TryGetHandButton(XRNode.LeftHand, CommonUsages.primaryButton);
         }
 
@@ -113,6 +119,30 @@ namespace GorillaHandMenu.Core
 
             Transform head = FindFirstTransformByNames("Main Camera", "CenterEyeAnchor", "Head");
             return head != null ? head.forward : Vector3.forward;
+        }
+
+        private void LogActiveButtonsPeriodically()
+        {
+            if (_logger == null || Time.time < _nextButtonLogTime)
+                return;
+
+            string active = CollectActiveButtons(XRNode.RightHand, "R") + CollectActiveButtons(XRNode.LeftHand, "L");
+            if (!string.IsNullOrEmpty(active))
+            {
+                _logger.LogInfo($"[INPUT] Ativos: {active.TrimEnd(',', ' ')}");
+                _nextButtonLogTime = Time.time + 0.5f;
+            }
+        }
+
+        private string CollectActiveButtons(XRNode node, string prefix)
+        {
+            string result = string.Empty;
+            if (TryGetHandButton(node, CommonUsages.primaryButton)) result += $"{prefix}:Primary, ";
+            if (TryGetHandButton(node, CommonUsages.secondaryButton)) result += $"{prefix}:Secondary, ";
+            if (TryGetHandButton(node, CommonUsages.triggerButton)) result += $"{prefix}:Trigger, ";
+            if (TryGetHandButton(node, CommonUsages.gripButton)) result += $"{prefix}:Grip, ";
+            if (TryGetHandButton(node, CommonUsages.menuButton)) result += $"{prefix}:Menu, ";
+            return result;
         }
 
         private object GetGorillaPlayerInstance()
